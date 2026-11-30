@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     # Folder with the built React app (frontend/dist). When set, the backend also
     # serves the frontend, so one service/URL hosts the whole app (no CORS needed).
     static_dir: str | None = None
+    # Pre-built index of the sample document (made at Docker build time).
+    sample_index_dir: str = "sample_index"
 
     model_config = ConfigDict(env_file=".env")
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
-import { listDocuments, checkHealth, onServerReachability } from './services/api';
+import { listDocuments, checkHealth, onServerReachability, addSampleDocument } from './services/api';
 import { Menu } from 'lucide-react';
 
 const PROCESSING_POLL_MS = 1500;
@@ -22,7 +22,7 @@ function ToastContainer({ toasts }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyState({ health }) {
+function EmptyState({ health, onTrySample, sampleLoading }) {
   const isCloud = health?.provider === 'groq' || health?.provider === 'openai';
   const maxMb = health?.max_upload_mb;
 
@@ -39,6 +39,10 @@ function EmptyState({ health }) {
           <strong> everything runs locally on your machine, even offline.</strong>
         )}
       </p>
+      <button className="sample-btn" onClick={onTrySample} disabled={sampleLoading} id="try-sample-btn">
+        {sampleLoading ? 'Opening sample…' : '✨ Try it with a sample document'}
+      </button>
+      <p className="sample-hint">No PDF at hand? Open the DocChat Handbook and ask it how DocChat works.</p>
       <div className="feature-chips">
         {(isCloud
           ? ['🙋 No login', `☁️ Powered by ${health?.provider?.toUpperCase()}`, '🔍 RAG-based search', `📄 PDF up to ${maxMb ?? '?'}MB`]
@@ -185,6 +189,25 @@ export default function App() {
     pendingOpenId.current = doc.id;
   };
 
+  const [sampleLoading, setSampleLoading] = useState(false);
+  const handleTrySample = async () => {
+    setSampleLoading(true);
+    try {
+      const doc = await addSampleDocument();
+      setDocuments((prev) => [doc, ...prev.filter((d) => d.id !== doc.id)]);
+      if (doc.status === 'ready') {
+        setActiveDoc(doc);
+        setIsSidebarOpen(false);
+      } else {
+        pendingOpenId.current = doc.id;
+      }
+    } catch (err) {
+      addToast('error', `⚠️ ${err.response?.data?.detail || 'Could not open the sample document.'}`);
+    } finally {
+      setSampleLoading(false);
+    }
+  };
+
   const handleDeleted = (docId) => {
     setDocuments((prev) => prev.filter((d) => d.id !== docId));
     if (activeDoc?.id === docId) setActiveDoc(null);
@@ -232,7 +255,7 @@ export default function App() {
                 <span className="logo-text">DocChat</span>
               </div>
             </div>
-            <EmptyState health={health} />
+            <EmptyState health={health} onTrySample={handleTrySample} sampleLoading={sampleLoading} />
           </div>
         )}
       </main>

@@ -35,3 +35,4 @@ Thumbs.db
 # Cached embedding models
 backend/model_cache/
 backend/documents_metadata.json.migrated
+backend/sample_index/

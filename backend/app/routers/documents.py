@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Up
 from app.config import settings
 from app.deps import LOCAL_OWNER, get_owner
 from app.schemas import DocumentListResponse, DocumentResponse
-from app.services import document_service
+from app.services import document_service, sample_service
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -18,6 +18,19 @@ def _safe_filename(name: str) -> str:
     name = name.replace("\\", "/").rsplit("/", 1)[-1]
     name = re.sub(r"[\x00-\x1f]", "", name).strip() or "document.pdf"
     return name[:200]
+
+
+def _check_doc_limit(owner: str | None, owner_id: str) -> None:
+    document_service.cleanup_expired()
+    if (
+        settings.max_docs_per_client
+        and owner is not None
+        and document_service.count_documents(owner_id) >= settings.max_docs_per_client
+    ):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"Limit of {settings.max_docs_per_client} documents reached. Delete one to upload another.",
+        )
 
 
 @router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
@@ -36,16 +49,7 @@ async def upload_document(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only PDF files are supported.")
 
     owner_id = owner or LOCAL_OWNER
-    document_service.cleanup_expired()
-    if (
-        settings.max_docs_per_client
-        and owner is not None
-        and document_service.count_documents(owner_id) >= settings.max_docs_per_client
-    ):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            f"Limit of {settings.max_docs_per_client} documents reached. Delete one to upload another.",
-        )
+    _check_doc_limit(owner, owner_id)
 
     doc_id = str(uuid.uuid4())
     save_path = document_service.upload_dir() / f"{doc_id}.pdf"
@@ -82,6 +86,26 @@ async def upload_document(
         doc_id=doc_id,
     )
     background_tasks.add_task(document_service.process_document, doc.id)
+    return doc
+
+
+@router.post("/sample", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+async def add_sample_document(
+    background_tasks: BackgroundTasks,
+    owner: str | None = Depends(get_owner),
+):
+    """
+    Add the DocChat Handbook for this visitor, so they can try the app without
+    their own PDF. Ready at once when a pre-built index exists. Idempotent.
+    """
+    owner_id = owner or LOCAL_OWNER
+    existing = sample_service.find_existing(owner_id)
+    if existing:
+        return existing
+    _check_doc_limit(owner, owner_id)
+    doc, needs_processing = await asyncio.to_thread(sample_service.create_sample, owner_id)
+    if needs_processing:
+        background_tasks.add_task(document_service.process_document, doc.id)
     return doc
 
 

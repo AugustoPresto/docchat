@@ -79,6 +79,13 @@ export const uploadDocument = async (file, onProgress) => {
   return data;
 };
 
+// Adds the DocChat Handbook for this visitor (ready at once on the demo).
+export const SAMPLE_FILENAME = 'DocChat-Handbook.pdf';
+export const addSampleDocument = async () => {
+  const { data } = await api.post('/documents/sample');
+  return data;
+};
+
 export const listDocuments = async () => {
   const { data } = await api.get('/documents/');
   return data;

@@ -20,6 +20,8 @@ from app.embeddings import get_embeddings
 from app.schemas import DocumentResponse
 
 if TYPE_CHECKING:
+    from langchain_community.vectorstores import FAISS
+
     from app.services.retrieval import DocumentIndex
 
 logger = logging.getLogger(__name__)
@@ -49,8 +51,8 @@ def vector_dir() -> Path:
 
 
 # ── Records ───────────────────────────────────────────────────────────────────
-def create_document(owner_id: str, filename: str, file_path: Path, size_bytes: int,
-                    doc_id: str | None = None) -> DocumentResponse:
+def create_document(owner_id: str, filename: str, file_path: Path | None, size_bytes: int,
+                    doc_id: str | None = None, **fields) -> DocumentResponse:
     doc_id = doc_id or str(uuid.uuid4())
     record = {
         "id": doc_id,
@@ -61,9 +63,10 @@ def create_document(owner_id: str, filename: str, file_path: Path, size_bytes: i
         "status": "processing",
         "stage": "queued",
         "progress": 0,
-        "file_path": str(file_path),
+        "file_path": str(file_path) if file_path else None,
         "store_path": str(vector_dir() / doc_id),
         "embed_model": settings.embed_model,
+        **fields,
     }
     db.insert(record)
     return DocumentResponse(**record)
@@ -170,7 +173,8 @@ def process_document(doc_id: str) -> None:
             shutil.rmtree(doc["store_path"], ignore_errors=True)
             db.update(doc_id, status="error", stage=None, error=_friendly_error(exc))
         finally:
-            Path(doc["file_path"]).unlink(missing_ok=True)
+            if doc.get("file_path"):
+                Path(doc["file_path"]).unlink(missing_ok=True)
             db.update(doc_id, file_path=None)
 
 
@@ -183,22 +187,25 @@ def _friendly_error(exc: Exception) -> str:
     return "Something went wrong while processing this PDF."
 
 
-def _process(doc: dict) -> None:
+def index_pdf(file_path: str, report=lambda **fields: None) -> tuple[FAISS, int, int]:
+    """
+    Parse → chunk → embed a PDF into a FAISS store.
+    Returns (store, page_count, chunk_count); `report(**fields)` receives
+    stage/progress updates (0-100).
+    """
     from langchain_community.vectorstores import FAISS
     from langchain_core.documents import Document
     from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-    doc_id = doc["id"]
-
     # 1. Read pages
-    db.update(doc_id, stage="reading", progress=0)
+    report(stage="reading", progress=0)
     pages: list[Document] = []
     total = 0
-    for i, total, text in iter_pdf_pages(doc["file_path"]):
+    for i, total, text in iter_pdf_pages(file_path):
         if text.strip():
             pages.append(Document(page_content=text, metadata={"page": i}))
         if i % 10 == 0 or i == total - 1:
-            db.update(doc_id, progress=int(READ_SHARE * (i + 1) / max(total, 1)))
+            report(progress=int(READ_SHARE * (i + 1) / max(total, 1)))
 
     # 2. Split
     splitter = RecursiveCharacterTextSplitter(
@@ -211,7 +218,7 @@ def _process(doc: dict) -> None:
             "No text could be extracted from this PDF. "
             "Scanned/image-only PDFs are not supported yet."
         )
-    db.update(doc_id, page_count=total, chunk_count=len(chunks), stage="indexing")
+    report(page_count=total, chunk_count=len(chunks), stage="indexing")
 
     # 3. Embed in batches (bounded memory, visible progress)
     embeddings = get_embeddings()
@@ -223,9 +230,15 @@ def _process(doc: dict) -> None:
         else:
             vector_store.add_documents(batch)
         done = min(start + EMBED_BATCH_SIZE, len(chunks))
-        db.update(doc_id, progress=READ_SHARE + int((100 - READ_SHARE) * done / len(chunks)))
+        report(progress=READ_SHARE + int((100 - READ_SHARE) * done / len(chunks)))
+    return vector_store, total, len(chunks)
 
-    # 4. Persist (unless the user deleted the document meanwhile)
+
+def _process(doc: dict) -> None:
+    doc_id = doc["id"]
+    vector_store, _, _ = index_pdf(doc["file_path"], lambda **fields: db.update(doc_id, **fields))
+
+    # Persist (unless the user deleted the document meanwhile)
     if db.get(doc_id) is None:
         return
     vector_store.save_local(doc["store_path"])

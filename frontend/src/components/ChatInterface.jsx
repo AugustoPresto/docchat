@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Send, Menu, Square } from 'lucide-react';
 import Message from './Message';
-import { randomId, streamMessage } from '../services/api';
+import { randomId, streamMessage, SAMPLE_FILENAME } from '../services/api';
 
 const WELCOME_MESSAGES = [
   'What is this document about?',
   'Summarize the key points.',
   'What are the main conclusions?',
+];
+
+// For the sample handbook: questions that show off retrieval, citations and languages.
+const SAMPLE_QUESTIONS = [
+  'How does DocChat find the right passages?',
+  'Does it work without internet?',
+  'Why was the multilingual model rejected?',
+  'O que acontece com meus PDFs na demo?',
 ];
 
 export default function ChatInterface({ document, onToast, onToggleSidebar }) {
@@ -125,7 +133,7 @@ export default function ChatInterface({ document, onToast, onToggleSidebar }) {
           <div className="suggestions">
             <p className="suggestions-title">💡 Try asking:</p>
             <div className="suggestions-list">
-              {WELCOME_MESSAGES.map((q) => (
+              {(document.filename === SAMPLE_FILENAME ? SAMPLE_QUESTIONS : WELCOME_MESSAGES).map((q) => (
                 <button key={q} className="suggestion-btn" onClick={() => handleSend(q)}>
                   {q}
                 </button>

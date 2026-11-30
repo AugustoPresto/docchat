@@ -18,6 +18,9 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-tran
 
 COPY . .
 
+# Pre-index the sample document so "Try a sample" opens instantly.
+RUN python -m app.services.sample_service
+
 RUN mkdir -p uploads vector_stores
 
 EXPOSE 8000

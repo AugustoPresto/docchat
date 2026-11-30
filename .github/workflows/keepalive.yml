@@ -1,0 +1,21 @@
+# Keeps the free Render demo awake so a recruiter's first visit loads at once
+# instead of waiting ~1 min for a cold start. Free services sleep after 15 min
+# idle; one service running all month uses ~744 of the 750 free instance
+# hours. Disable this workflow if you add another free Render service.
+# (GitHub may delay scheduled runs and pauses them after 60 days without commits.)
+name: Keep demo awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL || 'https://docchat-2byq.onrender.com' }}
+        run: curl -fsS --max-time 120 --retry 2 "$DEMO_URL/health" -o /dev/null && echo "awake"
