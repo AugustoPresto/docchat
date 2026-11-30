@@ -71,6 +71,9 @@ PAGES: list[list[tuple[str, str]]] = [
     ],
     [
         ("h1", "Offline mode"),
+        ("p", "Yes, DocChat works without internet. Installed on your own computer, it runs completely "
+              "offline: no account, no API key and no connection are needed once the models are "
+              "downloaded. Only the public cloud demo needs internet, because it calls Groq."),
         ("p", "In offline mode the language model is Llama 3.2 with 3 billion parameters, served by "
               "Ollama on the same computer. The embedding model is downloaded once into the "
               "model_cache folder; after that DocChat works with no internet connection at all."),

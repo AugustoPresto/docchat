@@ -37,6 +37,54 @@ jobs:
         working-directory: backend
         run: pytest tests/ -v --tb=short
 
+  # ── Evals ──────────────────────────────────────────────────────────────────
+  # Real embedding model on the sample handbook: fails if retrieval quality drops.
+  evals:
+    name: Retrieval & answer evals
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ hashFiles('backend/requirements*.txt') }}
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: backend/model_cache
+          key: fastembed-all-MiniLM-L6-v2
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Retrieval eval
+        working-directory: backend
+        run: |
+          python -m evals.run_retrieval --min-hit-rate 0.9 --markdown retrieval.md
+          cat retrieval.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Calls a real LLM: only runs when the repository has a GROQ_API_KEY secret.
+      - name: Answer eval (Groq)
+        working-directory: backend
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "No GROQ_API_KEY secret: skipping the answer eval." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python -m evals.run_answers --min-score 0.85 | tee answers.txt
+          grep '^|' answers.txt >> "$GITHUB_STEP_SUMMARY"
+
   # ── Frontend ───────────────────────────────────────────────────────────────
   frontend:
     name: React / Vite

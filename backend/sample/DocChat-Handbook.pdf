@@ -88,20 +88,23 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 15 0 R /F2 16 0 R >> >> /Contents 10 0 R >>
 endobj
 10 0 obj
-<< /Length 1227 >>
+<< /Length 1573 >>
 stream
 BT
 /F2 20 Tf 1 0 0 1 64 760 Tm (Offline mode) Tj
-/F1 11 Tf 1 0 0 1 64 724 Tm (In offline mode the language model is Llama 3.2 with 3 billion parameters, served by Ollama) Tj
-/F1 11 Tf 1 0 0 1 64 709 Tm (on the same computer. The embedding model is downloaded once into the model_cache folder;) Tj
-/F1 11 Tf 1 0 0 1 64 694 Tm (after that DocChat works with no internet connection at all.) Tj
-/F1 11 Tf 1 0 0 1 64 671 Tm (PyTorch is not required. Embeddings run on ONNX Runtime, which keeps the server at about 66) Tj
-/F1 11 Tf 1 0 0 1 64 656 Tm (MB of memory when idle and about 330 MB at peak while indexing a large book. The previous) Tj
-/F1 11 Tf 1 0 0 1 64 641 Tm (PyTorch version used about 1.1 GB at peak.) Tj
-/F1 11 Tf 1 0 0 1 64 618 Tm (PDF parsing used to be the slowest step on weak computers. Reading the 469-page book took 24) Tj
-/F1 11 Tf 1 0 0 1 64 603 Tm (seconds with the pure-Python pypdf library and takes 1.5 seconds with pypdfium2.) Tj
-/F1 11 Tf 1 0 0 1 64 580 Tm (Users with an NVIDIA or Apple Silicon GPU can switch to the optional sentence-transformers) Tj
-/F1 11 Tf 1 0 0 1 64 565 Tm (backend, which uses the larger all-mpnet-base-v2 model.) Tj
+/F1 11 Tf 1 0 0 1 64 724 Tm (Yes, DocChat works without internet. Installed on your own computer, it runs completely) Tj
+/F1 11 Tf 1 0 0 1 64 709 Tm (offline: no account, no API key and no connection are needed once the models are downloaded.) Tj
+/F1 11 Tf 1 0 0 1 64 694 Tm (Only the public cloud demo needs internet, because it calls Groq.) Tj
+/F1 11 Tf 1 0 0 1 64 671 Tm (In offline mode the language model is Llama 3.2 with 3 billion parameters, served by Ollama) Tj
+/F1 11 Tf 1 0 0 1 64 656 Tm (on the same computer. The embedding model is downloaded once into the model_cache folder;) Tj
+/F1 11 Tf 1 0 0 1 64 641 Tm (after that DocChat works with no internet connection at all.) Tj
+/F1 11 Tf 1 0 0 1 64 618 Tm (PyTorch is not required. Embeddings run on ONNX Runtime, which keeps the server at about 66) Tj
+/F1 11 Tf 1 0 0 1 64 603 Tm (MB of memory when idle and about 330 MB at peak while indexing a large book. The previous) Tj
+/F1 11 Tf 1 0 0 1 64 588 Tm (PyTorch version used about 1.1 GB at peak.) Tj
+/F1 11 Tf 1 0 0 1 64 565 Tm (PDF parsing used to be the slowest step on weak computers. Reading the 469-page book took 24) Tj
+/F1 11 Tf 1 0 0 1 64 550 Tm (seconds with the pure-Python pypdf library and takes 1.5 seconds with pypdfium2.) Tj
+/F1 11 Tf 1 0 0 1 64 527 Tm (Users with an NVIDIA or Apple Silicon GPU can switch to the optional sentence-transformers) Tj
+/F1 11 Tf 1 0 0 1 64 512 Tm (backend, which uses the larger all-mpnet-base-v2 model.) Tj
 /F1 9 Tf 1 0 0 1 64 40 Tm (DocChat Handbook - page 4) Tj
 ET
 endstream
@@ -175,14 +178,14 @@ xref
 0000003952 00000 n 
 0000005669 00000 n 
 0000005808 00000 n 
-0000007088 00000 n 
-0000007228 00000 n 
-0000008747 00000 n 
-0000008887 00000 n 
-0000010579 00000 n 
-0000010677 00000 n 
+0000007434 00000 n 
+0000007574 00000 n 
+0000009093 00000 n 
+0000009233 00000 n 
+0000010925 00000 n 
+0000011023 00000 n 
 trailer
 << /Size 17 /Root 1 0 R >>
 startxref
-10780
+11126
 %%EOF

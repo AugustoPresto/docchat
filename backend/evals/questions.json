@@ -1,0 +1,30 @@
+{
+  "document": "sample/DocChat-Handbook.pdf",
+  "notes": "Each question has a text snippet that only appears in the passage containing the answer. Retrieval is a hit when that snippet is in one of the top-k chunks. `lang` is the expected answer language for the answer eval.",
+  "questions": [
+    {"q": "What library parses the PDF?", "expect": "pypdfium2", "lang": "en"},
+    {"q": "How big are the chunks?", "expect": "1000 characters", "lang": "en"},
+    {"q": "What is the overlap between chunks?", "expect": "overlap of 200", "lang": "en"},
+    {"q": "How many numbers does each embedding vector have?", "expect": "384", "lang": "en"},
+    {"q": "How are the keyword and vector rankings combined?", "expect": "Reciprocal Rank Fusion", "lang": "en"},
+    {"q": "Does the keyword search care about accents?", "expect": "accent-insensitive", "lang": "en"},
+    {"q": "How well did hybrid search do on the history book?", "expect": "8 of 12", "lang": "en"},
+    {"q": "Why wasn't the multilingual embedding model used?", "expect": "only 3 of 12", "lang": "en"},
+    {"q": "Which language model answers questions offline?", "expect": "Llama 3.2", "lang": "en"},
+    {"q": "How much memory does the server use when idle?", "expect": "66 MB", "lang": "en"},
+    {"q": "How long did pypdf take to read the 469-page book?", "expect": "24 seconds", "lang": "en"},
+    {"q": "Which LLM does the cloud demo use?", "expect": "openai/gpt-oss-20b model", "lang": "en"},
+    {"q": "How long does the free server take to wake up?", "expect": "about one minute", "lang": "en"},
+    {"q": "How many documents can each visitor keep on the demo?", "expect": "at most 5", "lang": "en"},
+    {"q": "Why did the project move away from Fly.io?", "expect": "billed even while", "lang": "en"},
+    {"q": "Why was indexing slow with many threads on the tiny server?", "expect": "single thread", "lang": "en"},
+    {"q": "When did Groq retire llama-3.1-8b-instant?", "expect": "16 August 2026", "lang": "en"},
+    {"q": "How much of the conversation is sent to the model?", "expect": "last ten turns", "lang": "en"},
+    {"q": "Which GPUs can use the optional backend?", "expect": "Apple Silicon", "lang": "en"},
+    {"q": "Quanto tempo leva para indexar uma página na demo gratuita?", "expect": "7 seconds per page", "lang": "pt"},
+    {"q": "O DocChat precisa de login ou senha?", "expect": "There is no login", "lang": "pt"},
+    {"q": "Onde ficam os metadados dos documentos?", "expect": "SQLite", "lang": "pt"},
+    {"q": "¿Qué pasa con los PDF subidos después de indexarlos?", "expect": "deleted right after indexing", "lang": "es"},
+    {"q": "¿Funciona sin conexión a internet?", "expect": "no internet connection", "lang": "es"}
+  ]
+}
