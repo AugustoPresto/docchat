@@ -4,16 +4,23 @@
 
 DocChat is a full-stack **RAG (Retrieval-Augmented Generation)** application that lets you upload any PDF and ask questions about it in natural language. It works fully locally with Ollama (private, no API keys) or in the cloud via Groq/OpenAI.
 
-🔗 **Live demo: [docchat-2byq.onrender.com](https://docchat-2byq.onrender.com/)** — no login, just open it and drop a PDF.
-_Free server: the first visit may take ~1 min to wake up, and short PDFs (≤ 15 pages) index fastest._
+🔗 **Live demo: [docchat-2byq.onrender.com](https://docchat-2byq.onrender.com/)** — no login. Click
+**✨ Try it with a sample document** to chat with the DocChat Handbook in one click, or drop your own PDF.
 
 ![CI](https://github.com/AugustoPresto/docchat/actions/workflows/ci.yml/badge.svg)
+
+![DocChat demo: open the sample handbook, ask a question in Portuguese, get a streamed answer with page citations](docs/demo.gif)
+
+**Highlights:** hybrid retrieval (vectors + BM25) measured by an eval suite in CI · runs offline on a
+laptop without a GPU · free one-service cloud deploy · every design choice below backed by a measurement.
 
 ---
 
 ## ✨ Features
 
 - 📄 **Upload any PDF** — contracts, books, docs, research papers
+- ✨ **One-click sample** — a pre-indexed handbook with suggested questions, so anyone can try it in seconds
+- 📏 **Evaluation suite** — retrieval and answer quality measured with real models, gated in CI
 - 🔍 **Hybrid search**: FAISS semantic search + BM25 keyword search, so names, codes and rare words are found too
 - 🧠 **RAG pipeline** — finds relevant chunks before answering
 - 💬 **Conversational memory** — multi-turn chat with context
@@ -96,8 +103,7 @@ User (no login, anonymous X-Client-Id)
 4. **Question** — the user's question is also converted to a vector
 5. **Retrieval** — hybrid search: the top semantic matches (FAISS) and the top keyword matches
    (BM25, accent-insensitive) are merged with Reciprocal Rank Fusion, keeping the best 4 chunks.
-   On a 469-page Portuguese book, this found the answer for 8/12 test questions vs 5/12 with
-   vectors alone, at ~4 ms per question and no extra model
+   See [Engineering decisions](#-engineering-decisions-measured) and [Evaluation](#-evaluation)
 6. **Answer** — chunks + conversation history are sent to the LLM for a grounded answer
 7. **Citation** — the page number of each used chunk is returned to the UI
 
@@ -106,6 +112,54 @@ User (no login, anonymous X-Client-Id)
 > ~1 GB dependency that takes seconds to import. FastEmbed runs the same
 > `all-MiniLM-L6-v2` model through ONNX Runtime: small, fast on CPU, and the
 > model is cached in `backend/model_cache/` so it works offline.
+
+---
+
+## 🧭 Engineering decisions (measured)
+
+Each choice below was measured before shipping; several alternatives were tried and dropped.
+
+| Decision | Measurement | Result |
+|---|---|---|
+| **pypdfium2** (C++ PDFium) instead of pypdf | 469-page book | PDF parsing **24 s → 1.5 s** |
+| **ONNX embeddings (FastEmbed)** instead of PyTorch | same book, 4-core laptop | RAM **~1.1 GB → ~330 MB** peak, 66 MB idle; ~45 s to index |
+| **Hybrid search** (FAISS + BM25, rank fusion) | 12 questions, Portuguese book | answer passage found **5/12 → 8/12**, ~4 ms/query |
+| Multilingual embedding model ❌ | same 12 questions | **3/12** and +500 MB RAM → rejected |
+| **One embedding thread** on the free host | 33-page PDF at 0.1 CPU | **> 15 min → ~4 min** (thread thrashing) |
+| **No "reply in the user's language" rule** in the prompt | answer eval, 2 models | right language **15–23/24 with the rule → 24/24 without** |
+| **Pre-indexed sample document** | 0.1-CPU demo server | opens instantly instead of ~1 min of indexing |
+| **Background indexing + SQLite** instead of one long request + JSON | — | no proxy timeouts, no lost records on concurrent uploads |
+| **Render (one service)** instead of Fly.io | — | Fly billed the VM + a volume even while suspended; Render free: $0 |
+
+Things that broke in production and how they were caught: Groq retired `llama-3.1-8b-instant`
+(every answer failed while `/health` said ok → default moved to `openai/gpt-oss-20b`), and the
+status badge showed "offline" while chat worked (→ it now follows real API traffic).
+
+---
+
+## 📏 Evaluation
+
+`backend/evals/` measures quality on the sample handbook (`backend/sample/DocChat-Handbook.pdf`)
+with **real models**, not mocks. 24 questions in English, Portuguese and Spanish, each with a snippet
+that only appears in the passage holding the answer.
+
+**Retrieval** (`python -m evals.run_retrieval`, runs in CI on every push, fails below 90%):
+
+| Retrieval | Answer in top 4 | Answer ranked 1st | MRR | Latency |
+|---|---|---|---|---|
+| vector only | 22/24 (92%) | 15/24 | 0.76 | 3 ms |
+| hybrid (vector + BM25) | 23/24 (96%) | 21/24 | 0.92 | 2 ms |
+
+**Answers** (`python -m evals.run_answers --runs 2`, full chain with an LLM; in CI when a
+`GROQ_API_KEY` secret is set):
+
+| Model | Right language | Answered (handbook has it) | Honest "not found" |
+|---|---|---|---|
+| Groq `openai/gpt-oss-20b` | 52/54 | 48/48 | 6/6 |
+| Ollama `llama3.2:3b` (offline) | 54/54 | 48/48 | 6/6 |
+
+The evals already paid off: they showed that the prompt's language rule made gpt-oss answer English
+questions in Portuguese, and that the handbook didn't answer "does it work offline?" clearly.
 
 ---
 
@@ -220,7 +274,9 @@ documents, no login), `DOC_TTL_HOURS=24`, `MAX_DOCS_PER_CLIENT=5`, `MAX_UPLOAD_M
 
 **What to expect on the free plan** (512 MB RAM, 0.1 CPU; measured locally with the same limits):
 
-- Sleeps after 15 min without visits; the next visit waits ~1 min while Render wakes it up.
+- Sleeps after 15 min without visits; the next visit waits ~1 min while Render wakes it up. The
+  [`keepalive.yml`](.github/workflows/keepalive.yml) workflow pings `/health` every 10 min to avoid that
+  (~744 of the 750 free hours a month; disable it if you add another free service).
 - Idle memory ~60 MB, ~275 MB while indexing.
 - Indexing is CPU-bound: about **7 s per page** at 0.1 CPU (a 33-page article took ~4 min; on a
   4-core laptop, 6 s). Short PDFs (≤ 10–15 pages) make the best demo. Answers come from Groq, so chat
@@ -254,9 +310,13 @@ docchat/
 │   │       ├── document_service.py  # PDF → chunks → embeddings → FAISS (background)
 │   │       ├── retrieval.py         # Hybrid search: FAISS + BM25 + rank fusion
 │   │       └── chat_service.py      # RAG chain + LLM (Ollama / Groq / OpenAI)
+│   ├── evals/                       # Retrieval + answer quality evals (real models)
+│   ├── sample/DocChat-Handbook.pdf  # One-click sample document (pre-indexed in Docker)
+│   ├── scripts/make_sample_pdf.py   # Rebuilds the sample PDF from plain text
 │   ├── tests/
 │   │   ├── test_api.py              # API tests (fake embeddings + LLM)
-│   │   └── test_retrieval.py        # BM25 / hybrid search tests
+│   │   ├── test_retrieval.py        # BM25 / hybrid search tests
+│   │   └── test_evals.py            # Keeps eval questions consistent with the sample PDF
 │   ├── requirements.txt             # Python dependencies (CPU, no PyTorch)
 │   ├── requirements-gpu.txt         # Optional PyTorch/GPU embeddings
 │   ├── requirements-dev.txt         # pytest + ruff
@@ -279,7 +339,10 @@ docchat/
 ├── Dockerfile                       # Single-service image: API + built frontend (Render)
 ├── render.yaml                      # Render blueprint (free, one service)
 ├── docker-compose.yml               # Full local stack: Ollama + backend + frontend
-└── .github/workflows/ci.yml         # CI: lint + build on every push
+├── docs/demo.gif                    # README demo
+└── .github/workflows/
+    ├── ci.yml                       # Lint, tests, retrieval eval, frontend build
+    └── keepalive.yml                # Keeps the free demo awake
 ```
 
 ---
@@ -325,6 +388,13 @@ pytest tests/ -v
 
 Tests run fully offline (fake embeddings and LLM) — no Ollama or model download needed.
 
+Quality evals use the real models (see [Evaluation](#-evaluation)):
+
+```bash
+python -m evals.run_retrieval                 # embeddings only, ~10 s
+python -m evals.run_answers --runs 2          # needs Groq/OpenAI key or Ollama
+```
+
 ---
 
 ## 🛠️ Tech Stack
@@ -353,6 +423,7 @@ Interactive docs available at **http://localhost:8000/docs** (Swagger UI).
 |--------|----------|-------------|
 | `GET` | `/health` | AI provider + model status |
 | `POST` | `/api/v1/documents/upload` | Upload a PDF (202, indexing continues in background) |
+| `POST` | `/api/v1/documents/sample` | Add the sample handbook for this visitor (idempotent) |
 | `GET` | `/api/v1/documents/` | List documents |
 | `GET` | `/api/v1/documents/{id}` | Document metadata + `status` / `stage` / `progress` |
 | `DELETE` | `/api/v1/documents/{id}` | Delete a document and its index |

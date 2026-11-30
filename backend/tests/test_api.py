@@ -373,3 +373,44 @@ def test_groq_non_reasoning_model_gets_no_reasoning_params(monkeypatch):
     monkeypatch.setattr(settings, "groq_api_key", "gsk_test")
     monkeypatch.setattr(settings, "groq_chat_model", "some-llama-model")
     assert not chat_service._get_llm().extra_body
+
+
+# ── Sample document ("Try a sample") ────────────────────────────────────────
+
+def test_sample_document_is_indexed_and_idempotent(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "sample_index_dir", str(tmp_path / "no-prebuilt"))
+    first = client.post("/api/v1/documents/sample")
+    assert first.status_code == 201
+    doc_id = first.json()["id"]
+    assert client.get(f"/api/v1/documents/{doc_id}").json()["status"] == "ready"  # background task ran
+    again = client.post("/api/v1/documents/sample").json()
+    assert again["id"] == doc_id
+    assert client.get("/api/v1/documents/").json()["total"] == 1
+
+
+def test_sample_uses_prebuilt_index_instantly(client, monkeypatch, tmp_path):
+    from app.services import sample_service
+    out = tmp_path / "prebuilt"
+    monkeypatch.setattr(settings, "sample_index_dir", str(out))
+    sample_service.build_prebuilt_index()
+    doc = client.post("/api/v1/documents/sample").json()
+    assert doc["status"] == "ready" and doc["chunk_count"] > 0  # no background work needed
+    # Deleting a visitor's copy never touches the shared prebuilt index.
+    assert client.delete(f"/api/v1/documents/{doc['id']}").status_code == 204
+    assert (out / "index.faiss").exists()
+
+
+def test_sample_answers_questions(client, fake_llm, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "sample_index_dir", str(tmp_path / "no-prebuilt"))
+    doc_id = client.post("/api/v1/documents/sample").json()["id"]
+    response = client.post("/api/v1/chat/", json={"document_id": doc_id, "message": "What is BM25?"})
+    assert response.status_code == 200
+    assert response.json()["sources"]
+
+
+def test_sample_is_isolated_per_client(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "isolate_clients", True)
+    monkeypatch.setattr(settings, "sample_index_dir", str(tmp_path / "no-prebuilt"))
+    a = client.post("/api/v1/documents/sample", headers={"X-Client-Id": "alice-0000-1111"}).json()
+    b = client.post("/api/v1/documents/sample", headers={"X-Client-Id": "bob-0000-11112222"}).json()
+    assert a["id"] != b["id"]

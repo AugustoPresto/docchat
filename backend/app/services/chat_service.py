@@ -36,6 +36,11 @@ def _get_llm():
 
 
 # ── Prompts ───────────────────────────────────────────────────────────────────
+# No "answer in the user's language" rule on purpose: measured with
+# `python -m evals.run_answers` and a Portuguese-document check, both
+# gpt-oss-20b and llama3.2 already reply in the question's language (24/24),
+# while every wording of the rule we tried made them switch languages more
+# often (15-23/24) — e.g. answering English questions in Portuguese.
 SYSTEM_PROMPT = """You are DocChat, a helpful assistant that answers questions \
 based exclusively on the provided document context.
 
@@ -45,10 +50,7 @@ Be concise, accurate, and friendly.
 
 Context:
 {context}
-
-Always write your reply in the language of the user's question, not the \
-language of the context above. This includes saying that the information \
-isn't in the document."""
+"""
 
 prompt = ChatPromptTemplate.from_messages([
     ("system", SYSTEM_PROMPT),

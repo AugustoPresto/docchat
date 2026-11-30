@@ -923,6 +923,29 @@ a { color: var(--accent); text-decoration: none; }
   color: var(--text-muted);
 }
 
+/* ── Sample document button ───────────────────────────────────────────────── */
+.sample-btn {
+  margin-top: 24px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 24px var(--accent-glow);
+  transition: var(--transition);
+}
+.sample-btn:hover:not(:disabled),
+.sample-btn:focus-visible { background: var(--accent-hover); }
+.sample-btn:disabled { opacity: 0.7; cursor: wait; }
+.sample-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* ── Device badge ──────────────────────────────────────────────────────────── */
 .device-badge {
   font-size: 10px;

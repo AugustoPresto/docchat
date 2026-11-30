@@ -10,5 +10,6 @@ vector_stores
 .github
 .gitignore
 model_cache
+sample_index
 .env
 tests

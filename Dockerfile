@@ -35,6 +35,10 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-tran
 COPY backend/ .
 COPY --from=frontend /frontend/dist /app/static
 
+# Pre-index the sample document with the full build CPU, so "Try a sample"
+# opens instantly on a 0.1-CPU host.
+RUN python -m app.services.sample_service
+
 RUN mkdir -p uploads vector_stores
 
 EXPOSE 8000

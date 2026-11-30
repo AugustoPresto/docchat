@@ -11,6 +11,7 @@ backend/venv
 backend/uploads
 backend/vector_stores
 backend/model_cache
+backend/sample_index
 backend/tests
 backend/documents_metadata.json
 **/__pycache__
